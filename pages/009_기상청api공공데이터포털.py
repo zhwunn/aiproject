@@ -1,22 +1,15 @@
 
-import streamlit as st
-import requests
-import datetime
-import math
-import time
-from urllib.parse import unquote
-
-# -----------------------------------------
-# 기본 설정
-# -----------------------------------------
-st.set_page_config(
-    page_title="오늘도 토끼와 날씨 산책",
-    page_icon="🐰",
-    layout="wide"
+st.markdown(
+    """
+    <h1 style="text-align:center;color:#526F8C;">
+        오늘의 날씨 🌤️
+    </h1>
+    <p style="text-align:center;color:#7890A5;">
+        오늘의 날씨를 확인해 보세요.
+    </p>
+    """,
+    unsafe_allow_html=True
 )
-
-API_URL = "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0"
-
 # -----------------------------------------
 # 지역 목록
 # -----------------------------------------
