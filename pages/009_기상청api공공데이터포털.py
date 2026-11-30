@@ -1,18 +1,32 @@
 
-st.markdown(
-    """
-    <h1 style="text-align:center;color:#526F8C;">
-        오늘의 날씨 🌤️
-    </h1>
-    <p style="text-align:center;color:#7890A5;">
-        오늘의 날씨를 확인해 보세요.
-    </p>
-    """,
-    unsafe_allow_html=True
+import streamlit as st
+import requests
+import datetime
+import math
+from urllib.parse import unquote
+from zoneinfo import ZoneInfo
+
+# ==========================================
+# 1. 기본 설정
+# ==========================================
+
+st.set_page_config(
+    page_title="오늘의 날씨",
+    page_icon="🐰",
+    layout="wide"
 )
-# -----------------------------------------
-# 지역 목록
-# -----------------------------------------
+
+KST = ZoneInfo("Asia/Seoul")
+
+API_URL = (
+    "https://apis.data.go.kr/1360000/"
+    "VilageFcstInfoService_2.0"
+)
+
+# ==========================================
+# 2. 지역 목록
+# ==========================================
+
 REGIONS = {
     "서울특별시": [
         "종로구", "중구", "용산구", "성동구", "광진구",
@@ -24,8 +38,8 @@ REGIONS = {
     "부산광역시": [
         "중구", "서구", "동구", "영도구", "부산진구",
         "동래구", "남구", "북구", "해운대구", "사하구",
-        "금정구", "강서구", "연제구", "수영구",
-        "사상구", "기장군"
+        "금정구", "강서구", "연제구", "수영구", "사상구",
+        "기장군"
     ],
     "대구광역시": [
         "중구", "동구", "서구", "남구", "북구",
@@ -44,7 +58,9 @@ REGIONS = {
     "울산광역시": [
         "중구", "남구", "동구", "북구", "울주군"
     ],
-    "세종특별자치시": ["세종시"],
+    "세종특별자치시": [
+        "세종시"
+    ],
     "경기도": [
         "수원시", "용인시", "고양시", "성남시", "화성시",
         "부천시", "남양주시", "안산시", "안양시", "평택시",
@@ -100,98 +116,135 @@ REGIONS = {
     ]
 }
 
-# -----------------------------------------
-# 날씨용 CSS
-# -----------------------------------------
+# ==========================================
+# 3. 화면 디자인
+# ==========================================
+
 def set_weather_style(kind):
 
-    styles = {
-        "sun": """
-        linear-gradient(135deg,#BCEBFF,#FFF3C4);
-        """,
-        "hot": """
-        linear-gradient(135deg,#FFE1B5,#FFD6C9);
-        """,
-        "cold": """
-        linear-gradient(135deg,#D8EDFF,#E8E4FF);
-        """,
-        "rain": """
-        linear-gradient(135deg,#B9CDE3,#DCE6F2);
-        """,
-        "snow": """
-        linear-gradient(135deg,#E4F2FF,#F4F0FF);
-        """,
-        "cloud": """
-        linear-gradient(135deg,#DDE7EE,#F4F5F8);
-        """
+    backgrounds = {
+        "sun": "linear-gradient(135deg,#BDEBFF,#FFF4CF)",
+        "hot": "linear-gradient(135deg,#FFD6A5,#FFE5D5)",
+        "cold": "linear-gradient(135deg,#D6ECFF,#E7E3FF)",
+        "rain": "linear-gradient(135deg,#B8CADF,#E0E9F3)",
+        "snow": "linear-gradient(135deg,#E2F2FF,#F1EDFF)",
+        "cloud": "linear-gradient(135deg,#DCE5EC,#F5F6F8)"
     }
 
-    bg = styles.get(kind, styles["sun"])
+    bg = backgrounds.get(kind, backgrounds["sun"])
 
     st.markdown(f"""
     <style>
     .stApp {{
-        background: {bg}
+        background: {bg};
         background-attachment: fixed;
     }}
 
     .main .block-container {{
-        padding-top: 2rem;
         max-width: 1100px;
+        padding-top: 2rem;
+        padding-bottom: 3rem;
     }}
 
     .weather-card {{
-        background: rgba(255,255,255,0.75);
-        padding: 25px;
-        border-radius: 25px;
-        box-shadow: 0 5px 20px rgba(100,120,150,0.08);
-        margin-bottom: 15px;
+        background: rgba(255,255,255,0.78);
+        border-radius: 22px;
+        padding: 20px 12px;
         text-align: center;
+        box-shadow: 0 5px 18px rgba(80,100,130,0.08);
+        min-height: 205px;
+        margin-bottom: 12px;
     }}
 
     .rabbit {{
-        font-size: 85px;
+        font-size: 90px;
         text-align: center;
-        margin: 5px;
+        margin: 10px;
     }}
 
     .rabbit-message {{
-        background: rgba(255,255,255,0.9);
-        border-radius: 20px;
-        padding: 18px;
+        background: rgba(255,255,255,0.88);
+        padding: 20px;
+        border-radius: 22px;
         text-align: center;
+        color: #52677B;
         font-size: 18px;
-        color: #526477;
-        margin: 10px 0 25px 0;
+        margin: 15px 0 25px 0;
     }}
 
     .temperature {{
-        font-size: 65px;
+        font-size: 72px;
         font-weight: 800;
-        color: #405B75;
+        color: #405D78;
         text-align: center;
     }}
 
     .sub-text {{
         text-align: center;
-        color: #687D91;
+        color: #70879B;
         font-size: 16px;
     }}
 
+    .weather-title {{
+        text-align: center;
+        color: #526F8C;
+        font-size: 38px;
+        font-weight: 800;
+    }}
+
     div[data-testid="stSelectbox"] {{
-        background: rgba(255,255,255,0.65);
+        background: rgba(255,255,255,0.55);
         border-radius: 12px;
-        padding: 5px;
     }}
 
     </style>
     """, unsafe_allow_html=True)
 
 
-# -----------------------------------------
-# 기상청 격자 좌표 변환
-# 위도, 경도 -> NX, NY
-# -----------------------------------------
+# ==========================================
+# 4. 지역 좌표 검색
+# ==========================================
+
+@st.cache_data(ttl=86400)
+def get_location(province, district):
+
+    query = f"{district}, {province}, South Korea"
+
+    url = "https://nominatim.openstreetmap.org/search"
+
+    headers = {
+        "User-Agent": "TodayWeatherStreamlitApp/1.0"
+    }
+
+    response = requests.get(
+        url,
+        params={
+            "q": query,
+            "format": "json",
+            "limit": 1,
+            "countrycodes": "kr"
+        },
+        headers=headers,
+        timeout=20
+    )
+
+    response.raise_for_status()
+
+    result = response.json()
+
+    if not result:
+        raise ValueError("선택한 지역의 좌표를 찾을 수 없습니다.")
+
+    lat = float(result[0]["lat"])
+    lon = float(result[0]["lon"])
+
+    return lat, lon
+
+
+# ==========================================
+# 5. 위도, 경도를 기상청 격자로 변환
+# ==========================================
+
 def convert_grid(lat, lon):
 
     RE = 6371.00877
@@ -249,116 +302,66 @@ def convert_grid(lat, lon):
     return nx, ny
 
 
-# -----------------------------------------
-# 지역 좌표 찾기
-# -----------------------------------------
-@st.cache_data(ttl=86400)
-def get_location(province, district):
+# ==========================================
+# 6. 기상청 API 연결
+# ==========================================
 
-    query = f"{district}, {province}, South Korea"
-
-    url = "https://nominatim.openstreetmap.org/search"
-
-    headers = {
-        "User-Agent": "RabbitWeatherApp/1.0"
-    }
-
-    response = requests.get(
-        url,
-        params={
-            "q": query,
-            "format": "json",
-            "limit": 1,
-            "countrycodes": "kr"
-        },
-        headers=headers,
-        timeout=15
-    )
-
-    response.raise_for_status()
-
-    result = response.json()
-
-    if not result:
-        raise ValueError(
-            "지역의 좌표를 찾지 못했습니다. 다른 지역을 선택해 주세요."
-        )
-
-    lat = float(result[0]["lat"])
-    lon = float(result[0]["lon"])
-
-    return lat, lon
-
-
-# -----------------------------------------
-# API 발표 시각 계산
-# -----------------------------------------
-def get_base_time(now):
-
-    # 단기예보는 02,05,08,11,14,17,20,23시 발표
-    times = [2, 5, 8, 11, 14, 17, 20, 23]
-
-    available = now - datetime.timedelta(minutes=10)
-
-    for hour in reversed(times):
-        candidate = available.replace(
-            hour=hour,
-            minute=0,
-            second=0,
-            microsecond=0
-        )
-
-        if candidate <= available:
-            return candidate.strftime("%Y%m%d"), f"{hour:02d}00"
-
-    previous = available - datetime.timedelta(days=1)
-
-    return previous.strftime("%Y%m%d"), "2300"
-
-
-# -----------------------------------------
-# 기상청 API 호출
-# -----------------------------------------
 def call_kma(endpoint, params):
 
-    api_key = st.secrets["kma_api"]
+    if "kma_api" not in st.secrets:
+        raise ValueError(
+            "Streamlit Secrets에 kma_api가 등록되어 있지 않습니다."
+        )
 
-    # URL 인코딩된 인증키와 일반 인증키 모두 대응
-    api_key = unquote(str(api_key).strip())
+    api_key = unquote(str(st.secrets["kma_api"]).strip())
 
-    params["serviceKey"] = api_key
-    params["dataType"] = "JSON"
-    params["pageNo"] = 1
-    params["numOfRows"] = 1000
+    request_params = params.copy()
+
+    request_params.update({
+        "serviceKey": api_key,
+        "dataType": "JSON",
+        "pageNo": 1,
+        "numOfRows": 1000
+    })
 
     response = requests.get(
         f"{API_URL}/{endpoint}",
-        params=params,
-        timeout=20
+        params=request_params,
+        timeout=25
     )
 
     response.raise_for_status()
 
-    data = response.json()
+    try:
+        data = response.json()
+    except ValueError:
+        raise ValueError(
+            "API 응답을 JSON으로 읽을 수 없습니다. 인증키와 API 응답을 확인해 주세요."
+        )
 
-    header = data.get("response", {}).get("header", {})
+    response_data = data.get("response", {})
+    header = response_data.get("header", {})
 
     if header.get("resultCode") != "00":
         raise ValueError(
             header.get("resultMsg", "기상청 API 오류")
         )
 
-    return data["response"]["body"]["items"]["item"]
+    items = response_data.get("body", {}).get(
+        "items", {}
+    ).get("item", [])
+
+    return items
 
 
-# -----------------------------------------
-# 현재 기온 조회
-# -----------------------------------------
+# ==========================================
+# 7. 현재 기온 조회
+# ==========================================
+
 def get_current_temperature(nx, ny):
 
-    now = datetime.datetime.now()
+    now = datetime.datetime.now(KST)
 
-    # 초단기실황은 매시 10분 이후 자료 이용
     available = now - datetime.timedelta(minutes=10)
 
     base_date = available.strftime("%Y%m%d")
@@ -375,18 +378,51 @@ def get_current_temperature(nx, ny):
     )
 
     for item in items:
+
         if item["category"] == "T1H":
             return float(item["obsrValue"])
 
-    raise ValueError("현재 기온 자료를 찾지 못했습니다.")
+    raise ValueError("현재 기온 자료가 없습니다.")
 
 
-# -----------------------------------------
-# 3일 예보 조회
-# -----------------------------------------
+# ==========================================
+# 8. 단기예보 발표 시각 계산
+# ==========================================
+
+def get_base_time(now):
+
+    times = [2, 5, 8, 11, 14, 17, 20, 23]
+
+    available = now - datetime.timedelta(minutes=10)
+
+    for hour in reversed(times):
+
+        candidate = available.replace(
+            hour=hour,
+            minute=0,
+            second=0,
+            microsecond=0
+        )
+
+        if candidate <= available:
+
+            return (
+                candidate.strftime("%Y%m%d"),
+                f"{hour:02d}00"
+            )
+
+    previous = available - datetime.timedelta(days=1)
+
+    return previous.strftime("%Y%m%d"), "2300"
+
+
+# ==========================================
+# 9. 3일간 예보 조회
+# ==========================================
+
 def get_forecast(nx, ny):
 
-    now = datetime.datetime.now()
+    now = datetime.datetime.now(KST)
 
     base_date, base_time = get_base_time(now)
 
@@ -404,15 +440,12 @@ def get_forecast(nx, ny):
 
     for item in items:
 
-        date = item["fcstDate"]
-        hour = item["fcstTime"]
-
-        key = date + hour
+        key = item["fcstDate"] + item["fcstTime"]
 
         if key not in forecast:
             forecast[key] = {
-                "date": date,
-                "time": hour
+                "date": item["fcstDate"],
+                "time": item["fcstTime"]
             }
 
         forecast[key][item["category"]] = item["fcstValue"]
@@ -420,9 +453,10 @@ def get_forecast(nx, ny):
     return list(forecast.values())
 
 
-# -----------------------------------------
-# 날씨 코드 해석
-# -----------------------------------------
+# ==========================================
+# 10. 날씨 코드 해석
+# ==========================================
+
 def get_sky(value):
 
     sky = {
@@ -437,72 +471,88 @@ def get_sky(value):
 def get_pty(value):
 
     pty = {
-        "0": "없음",
+        "0": "강수 없음",
         "1": "비 🌧️",
-        "2": "비/눈 🌨️",
+        "2": "비 또는 눈 🌨️",
         "3": "눈 ❄️",
         "4": "소나기 🌦️",
         "5": "빗방울 💧",
-        "6": "빗방울/눈날림 🌨️",
+        "6": "빗방울과 눈날림 🌨️",
         "7": "눈날림 ❄️"
     }
 
-    return pty.get(str(value), "없음")
+    return pty.get(str(value), "정보 없음")
 
 
-# -----------------------------------------
-# 토끼 캐릭터 조언
-# -----------------------------------------
+# ==========================================
+# 11. 토끼의 날씨 조언
+# ==========================================
+
 def get_rabbit_advice(temp, sky, pty):
 
     if pty in ["3", "7"]:
+
         return (
             "🐰❄️",
-            "눈이 오는 날이에요! 미끄러지지 않게 조심하고 따뜻하게 입어요!"
-        ), "snow"
+            "눈이 오는 날이에요! 미끄러지지 않도록 조심하고 따뜻하게 입으세요!",
+            "snow"
+        )
 
     if pty in ["1", "2", "4", "5", "6"]:
+
         return (
             "🐰☂️",
-            "비가 올 수 있어요! 외출할 때 우산을 꼭 챙겨 주세요!"
-        ), "rain"
+            "비가 올 수 있어요! 외출할 때 우산을 챙겨 주세요!",
+            "rain"
+        )
 
     if temp >= 28:
+
         return (
             "🐰🪭",
-            "오늘은 많이 더워요! 시원한 물을 챙기고 햇볕을 조심해요!"
-        ), "hot"
+            "오늘은 많이 더워요! 시원한 물을 챙기고 선풍기나 양산을 준비해 보세요!",
+            "hot"
+        )
 
     if temp <= 5:
+
         return (
             "🐰🧣",
-            "오늘은 추워요! 따뜻한 외투와 목도리를 챙겨 입어요!"
-        ), "cold"
+            "오늘은 추워요! 따뜻한 외투와 목도리를 챙겨 입으세요!",
+            "cold"
+        )
 
     if sky == "4":
+
         return (
             "🐰☁️",
-            "하늘이 흐린 날이에요! 기분만큼은 맑게 보내요!"
-        ), "cloud"
+            "하늘이 흐린 날이에요! 외출 전에 날씨를 한 번 더 확인해 보세요!",
+            "cloud"
+        )
 
     if temp >= 20:
+
         return (
             "🐰🌷",
-            "포근한 날씨예요! 가벼운 옷차림으로 산책해 봐요!"
-        ), "sun"
+            "포근한 날씨예요! 가벼운 옷차림으로 산책하기 좋겠어요!",
+            "sun"
+        )
 
     return (
         "🐰🌼",
-        "오늘은 무난한 날씨예요! 기분 좋은 하루 보내세요!"
-    ), "sun"
+        "오늘은 비교적 선선한 날이에요! 기분 좋은 하루 보내세요!",
+        "sun"
+    )
 
 
-# -----------------------------------------
-# 시간대별 예보 정리
-# -----------------------------------------
+# ==========================================
+# 12. 시간대별 예보 정리
+# ==========================================
+
 def make_period_data(forecast):
 
-    now = datetime.datetime.now()
+    now = datetime.datetime.now(KST)
+
     today = now.date()
 
     days = [
@@ -512,9 +562,9 @@ def make_period_data(forecast):
     ]
 
     periods = {
-        "아침 (06~09시)": [6, 7, 8, 9],
-        "정오 (12~15시)": [12, 13, 14, 15],
-        "저녁 (18~21시)": [18, 19, 20, 21]
+        "아침 (06~09시)": [6, 9],
+        "정오 (12~15시)": [12, 15],
+        "저녁 (18~21시)": [18, 21]
     }
 
     result = []
@@ -534,8 +584,19 @@ def make_period_data(forecast):
 
                 hour = int(item["time"][:2])
 
-                if hour in hours:
-                    selected.append(item)
+                if hour < hours[0] or hour > hours[1]:
+                    continue
+
+                forecast_datetime = datetime.datetime.strptime(
+                    item["date"] + item["time"],
+                    "%Y%m%d%H%M"
+                ).replace(tzinfo=KST)
+
+                # 오늘 이미 지나간 시간은 제외
+                if forecast_datetime < now:
+                    continue
+
+                selected.append(item)
 
             if not selected:
                 continue
@@ -564,13 +625,11 @@ def make_period_data(forecast):
                 if x.get("PTY") not in [None, "-"]
             ]
 
-            # 해당 시간대에서 가장 자주 나타난 상태 선택
             sky = (
                 max(set(sky_values), key=sky_values.count)
-                if sky_values else "1"
+                if sky_values else None
             )
 
-            # 비나 눈이 한 번이라도 예보되면 해당 형태 표시
             pty = next(
                 (x for x in pty_values if x != "0"),
                 "0"
@@ -578,28 +637,35 @@ def make_period_data(forecast):
 
             result.append({
                 "날짜": day.strftime("%m월 %d일"),
-                "요일": ["월", "화", "수", "목", "금", "토", "일"][day.weekday()],
+                "요일": [
+                    "월", "화", "수", "목", "금", "토", "일"
+                ][day.weekday()],
                 "시간": period_name,
-                "기온": round(sum(temps) / len(temps), 1) if temps else None,
+                "기온": (
+                    round(sum(temps) / len(temps), 1)
+                    if temps else None
+                ),
                 "강수확률": max(pops) if pops else None,
-                "하늘": get_sky(sky),
+                "하늘": get_sky(sky) if sky else "정보 없음",
                 "강수형태": get_pty(pty)
             })
 
     return result
 
 
-# =========================================
-# 메인 화면
-# =========================================
+# ==========================================
+# 13. 메인 화면
+# ==========================================
+
+set_weather_style("sun")
 
 st.markdown(
     """
-    <h1 style="text-align:center;color:#526F8C;">
-        🐰 오늘도 토끼와 날씨 산책
+    <h1 class="weather-title">
+        오늘의 날씨 🌤️
     </h1>
-    <p style="text-align:center;color:#7890A5;">
-        오늘의 날씨를 토끼가 알려드릴게요!
+    <p class="sub-text">
+        현재 날씨와 앞으로의 예보를 확인해 보세요.
     </p>
     """,
     unsafe_allow_html=True
@@ -608,40 +674,49 @@ st.markdown(
 st.divider()
 
 # 지역 선택
-st.subheader("📍 날씨를 확인할 지역")
+st.subheader("📍 지역 선택")
 
 col1, col2 = st.columns(2)
 
 with col1:
+
     province = st.selectbox(
-        "시·도 선택",
-        list(REGIONS.keys())
+        "시·도",
+        list(REGIONS.keys()),
+        key="province"
     )
 
 with col2:
+
     district = st.selectbox(
-        "시·군·구 선택",
-        REGIONS[province]
+        "시·군·구",
+        REGIONS[province],
+        key="district"
     )
 
-st.markdown("")
-
 search = st.button(
-    "🐰 오늘의 날씨 확인하기",
+    "날씨 확인하기 🔍",
     use_container_width=True
 )
 
-# 검색 결과는 지역이 바뀌어도 마지막 검색 내용을 보여주도록 저장
 if search:
-    st.session_state["selected_location"] = (province, district)
+
+    st.session_state["selected_location"] = (
+        province,
+        district
+    )
+
+# ==========================================
+# 14. 날씨 데이터 출력
+# ==========================================
 
 if "selected_location" in st.session_state:
 
     province, district = st.session_state["selected_location"]
 
-    with st.spinner("🐰 토끼가 날씨를 알아보러 가는 중이에요..."):
+    try:
 
-        try:
+        with st.spinner("날씨 정보를 불러오는 중입니다..."):
 
             lat, lon = get_location(province, district)
 
@@ -651,209 +726,246 @@ if "selected_location" in st.session_state:
 
             forecast = get_forecast(nx, ny)
 
-            # 현재 시각에 가까운 예보에서 하늘 상태 확인
-            now = datetime.datetime.now()
+        # 현재 시각과 가장 가까운 예보
+        now = datetime.datetime.now(KST)
 
-            nearest = sorted(
-                forecast,
-                key=lambda x: abs(
-                    (
-                        datetime.datetime.strptime(
-                            x["date"] + x["time"],
-                            "%Y%m%d%H%M"
-                        ) - now
-                    ).total_seconds()
-                )
-            )
+        future_items = []
 
-            current_sky = nearest[0].get("SKY", "1")
-            current_pty = nearest[0].get("PTY", "0")
+        for item in forecast:
 
-            rabbit, advice, kind = get_rabbit_advice(
-                current_temp,
-                current_sky,
-                current_pty
-            )
+            forecast_time = datetime.datetime.strptime(
+                item["date"] + item["time"],
+                "%Y%m%d%H%M"
+            ).replace(tzinfo=KST)
 
-            set_weather_style(kind)
+            if forecast_time >= now:
+                future_items.append((forecast_time, item))
 
-            st.markdown(
-                f"""
-                <p class="sub-text">
-                    📍 {province} {district}
-                </p>
-                """,
-                unsafe_allow_html=True
-            )
+        nearest = (
+            min(future_items, key=lambda x: x[0])[1]
+            if future_items else None
+        )
 
-            st.markdown(
-                '<div class="weather-card">',
-                unsafe_allow_html=True
-            )
+        current_sky = (
+            nearest.get("SKY", "1")
+            if nearest else "1"
+        )
 
-            st.markdown(
-                f'<div class="temperature">{current_temp:.1f}℃</div>',
-                unsafe_allow_html=True
-            )
+        current_pty = (
+            nearest.get("PTY", "0")
+            if nearest else "0"
+        )
 
-            st.markdown(
-                f'<p class="sub-text">현재 기온 · {datetime.datetime.now().strftime("%Y년 %m월 %d일 %H:%M")}</p>',
-                unsafe_allow_html=True
-            )
+        rabbit, advice, kind = get_rabbit_advice(
+            current_temp,
+            current_sky,
+            current_pty
+        )
 
-            st.markdown("</div>", unsafe_allow_html=True)
+        set_weather_style(kind)
 
-            st.markdown(
-                f"""
-                <div class="rabbit">{rabbit}</div>
-                <div class="rabbit-message">
-                    {advice}
+        # 지역과 날짜
+        st.markdown(
+            f"""
+            <p class="sub-text">
+                📍 {province} {district}
+            </p>
+            """,
+            unsafe_allow_html=True
+        )
+
+        # 현재 기온
+        st.markdown(
+            f"""
+            <div class="weather-card">
+                <div style="font-size:20px;color:#70879B;">
+                    현재 기온
                 </div>
-                """,
-                unsafe_allow_html=True
+                <div class="temperature">
+                    {current_temp:.1f}℃
+                </div>
+                <div class="sub-text">
+                    {now.strftime("%Y년 %m월 %d일 %H:%M")}
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
+        # 토끼 조언
+        st.markdown(
+            f"""
+            <div class="rabbit">
+                {rabbit}
+            </div>
+            <div class="rabbit-message">
+                {advice}
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
+        # 현재 날씨
+        st.subheader("🌤️ 현재 날씨 정보")
+
+        c1, c2 = st.columns(2)
+
+        with c1:
+
+            st.metric(
+                "하늘 상태",
+                get_sky(current_sky)
             )
 
-            # 현재 날씨
-            st.subheader("🌤️ 지금 날씨")
+        with c2:
 
-            c1, c2 = st.columns(2)
+            st.metric(
+                "강수 형태",
+                get_pty(current_pty)
+            )
 
-            with c1:
-                st.metric(
-                    "하늘 상태",
-                    get_sky(current_sky)
+        st.divider()
+
+        # 3일 예보
+        st.subheader("📅 앞으로 3일간의 예보")
+
+        period_data = make_period_data(forecast)
+
+        if not period_data:
+
+            st.warning(
+                "아직 표시할 예보 자료가 없습니다. "
+                "잠시 후 다시 확인해 주세요."
+            )
+
+        else:
+
+            for day_index in range(3):
+
+                day_items = period_data[
+                    day_index * 3:(day_index + 1) * 3
+                ]
+
+                if not day_items:
+                    continue
+
+                date_text = day_items[0]["날짜"]
+                weekday = day_items[0]["요일"]
+
+                st.markdown(
+                    f"### 🌷 {date_text} ({weekday}요일)"
                 )
 
-            with c2:
-                st.metric(
-                    "강수 형태",
-                    get_pty(current_pty)
-                )
+                cols = st.columns(3)
 
-            st.divider()
+                for i, item in enumerate(day_items):
 
-            # 3일 예보
-            st.subheader("📅 앞으로 3일간의 날씨")
+                    with cols[i]:
 
-            period_data = make_period_data(forecast)
+                        temp_text = (
+                            f"{item['기온']}℃"
+                            if item["기온"] is not None
+                            else "정보 없음"
+                        )
 
-            if not period_data:
-                st.warning("아직 예보 자료가 없습니다.")
-            else:
+                        pop_text = (
+                            f"{item['강수확률']}%"
+                            if item["강수확률"] is not None
+                            else "정보 없음"
+                        )
 
-                for day in range(3):
+                        st.markdown(
+                            f"""
+                            <div class="weather-card">
 
-                    day_items = period_data[
-                        day * 3:(day + 1) * 3
-                    ]
+                                <div style="
+                                    color:#526F8C;
+                                    font-weight:bold;
+                                    font-size:16px;
+                                ">
+                                    {item['시간']}
+                                </div>
 
-                    if not day_items:
-                        continue
+                                <div style="
+                                    color:#405D78;
+                                    font-size:29px;
+                                    font-weight:800;
+                                    margin:12px 0;
+                                ">
+                                    {temp_text}
+                                </div>
 
-                    date_text = day_items[0]["날짜"]
-                    weekday = day_items[0]["요일"]
+                                <div style="color:#71869A;">
+                                    ☁️ {item['하늘']}
+                                </div>
 
-                    st.markdown(
-                        f"### 🌷 {date_text} ({weekday}요일)"
-                    )
+                                <div style="color:#71869A;margin-top:8px;">
+                                    🌧️ {item['강수형태']}
+                                </div>
 
-                    cols = st.columns(3)
+                                <div style="color:#71869A;margin-top:8px;">
+                                    💧 강수확률 {pop_text}
+                                </div>
 
-                    for i, item in enumerate(day_items):
+                            </div>
+                            """,
+                            unsafe_allow_html=True
+                        )
 
-                        with cols[i]:
+        st.divider()
 
-                            st.markdown(
-                                '<div class="weather-card">',
-                                unsafe_allow_html=True
-                            )
+        st.markdown(
+            """
+            <p style="
+                text-align:center;
+                color:#8296A8;
+                line-height:2;
+            ">
+                자료 출처 : 기상청 단기예보 조회서비스<br>
+                오늘도 좋은 하루 보내세요!
+            </p>
+            """,
+            unsafe_allow_html=True
+        )
 
-                            st.markdown(
-                                f"**{item['시간']}**"
-                            )
+    except Exception as e:
 
-                            temp_text = (
-                                f"{item['기온']}℃"
-                                if item["기온"] is not None
-                                else "정보 없음"
-                            )
+        st.error("날씨 정보를 불러오지 못했습니다.")
 
-                            st.markdown(
-                                f'<div style="font-size:30px;font-weight:bold;color:#526F8C;">{temp_text}</div>',
-                                unsafe_allow_html=True
-                            )
+        st.info(
+            "API 인증키, 지역 좌표, 인터넷 연결 및 "
+            "기상청 API 사용 승인을 확인해 주세요."
+        )
 
-                            st.markdown(
-                                f"☁️ {item['하늘']}"
-                            )
-
-                            st.markdown(
-                                f"🌧️ {item['강수형태']}"
-                            )
-
-                            pop_text = (
-                                f"{item['강수확률']}%"
-                                if item["강수확률"] is not None
-                                else "정보 없음"
-                            )
-
-                            st.markdown(
-                                f"💧 강수확률 {pop_text}"
-                            )
-
-                            st.markdown("</div>", unsafe_allow_html=True)
-
-                st.caption(
-                    "※ 시간대별 기온은 해당 시간대 예보의 평균값이며, "
-                    "강수확률은 해당 시간대의 최댓값입니다."
-                )
-
-            st.divider()
-
-            st.markdown(
-                """
-                <p style="text-align:center;color:#8296A8;">
-                    🐰 오늘도 토끼와 함께 행복한 하루 보내세요!<br>
-                    자료 출처: 기상청 단기예보 조회서비스
-                </p>
-                """,
-                unsafe_allow_html=True
-            )
-
-        except Exception as e:
-
-            st.error(
-                "날씨 정보를 불러오지 못했어요."
-            )
-
-            st.info(
-                "API 인증키, 인터넷 연결, 지역 좌표 또는 "
-                "기상청 API 사용 승인 상태를 확인해 주세요."
-            )
-
-            st.caption(f"오류 내용: {e}")
+        st.caption(
+            f"오류 종류: {type(e).__name__}"
+        )
 
 else:
-
-    set_weather_style("sun")
 
     st.markdown(
         """
         <div style="
             text-align:center;
             padding:55px 15px;
-            background:rgba(255,255,255,0.65);
+            background:rgba(255,255,255,0.7);
             border-radius:25px;
             margin-top:25px;
         ">
-            <div style="font-size:100px;">🐰</div>
+
+            <div style="font-size:90px;">
+                🐰
+            </div>
+
             <h3 style="color:#627D94;">
-                오늘 날씨가 궁금한가요?
+                오늘 날씨를 확인해 보세요.
             </h3>
+
             <p style="color:#8499AC;">
                 위에서 지역을 선택하고<br>
-                날씨 확인 버튼을 눌러 주세요!
+                날씨 확인하기 버튼을 눌러 주세요.
             </p>
+
         </div>
         """,
         unsafe_allow_html=True
