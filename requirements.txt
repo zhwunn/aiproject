@@ -7,3 +7,5 @@ matplotlib
 numpy
 plotly
 scikit-learn
+openai
+python-docx
